@@ -1,0 +1,585 @@
+<title>Reading Room Radiology</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* LAYOUT: a radiology reading room — case list | lightbox viewer | report & MCQ column; on ultrawide the report and quiz split into their own columns.
+   A deliberately single-theme dark design: viewers are always read in a dark room. */
+:root{
+  color-scheme:dark;
+  --bg:#06080b; --panel:#0e1318; --panel2:#141b22; --line:#223040; --line2:#2d3d50;
+  --ink:#e4ebf2; --mute:#8a9aae; --dim:#5d6c80;
+  --acc:#5fe0c3;      /* phosphor mint: interface accent */
+  --hot:#ffb04a;      /* amber: abnormality / highlighted structure */
+  --ok:#3fd987; --okbg:rgba(63,217,135,.16); --bad:#ff5f77; --badbg:rgba(255,95,119,.16); --bm:#f6c445;
+  --disp:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.55 var(--body);overflow-x:clip}
+@media(min-width:2400px){body{font-size:16px}}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+h1,h2,h3{font-family:var(--disp);letter-spacing:.01em;margin:0;text-wrap:balance}
+mark{background:rgba(255,176,74,.22);color:#ffd9a3;padding:0 3px;border-radius:3px}
+.mono{font-family:var(--mono)}
+/* top bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  padding:10px max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));background:rgba(14,19,24,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:baseline;gap:8px;background:none;border:0;cursor:pointer;padding:0}
+.brand b{font:700 22px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase}
+.brand span{font:600 11px var(--mono);color:var(--acc);letter-spacing:.12em}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+.tab{border:1px solid transparent;background:none;border-radius:8px;padding:7px 12px;font:600 14px var(--body);color:var(--mute);cursor:pointer;min-height:38px}
+.tab:hover{color:var(--ink);background:var(--panel2)}
+.tab[aria-current=true]{color:var(--ink);border-color:var(--line2);background:var(--panel2);box-shadow:inset 0 -2px 0 var(--acc)}
+.tab em{font-style:normal;font:600 11px var(--mono);margin-left:6px;padding:1px 6px;border-radius:999px;background:var(--badbg);color:var(--bad)}
+.tab em.b{background:rgba(246,196,69,.15);color:var(--bm)}
+.hud{display:flex;gap:14px;align-items:center;font:500 12px var(--mono);color:var(--mute)}
+.hud b{color:var(--ink);font-weight:600}
+.meter{width:120px;height:6px;border-radius:6px;background:var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--acc)}
+#sync{font:500 11px var(--mono);color:var(--dim)}
+/* shell */
+.shell{display:grid;gap:16px;padding:16px max(16px,env(safe-area-inset-right,0px)) 60px max(16px,env(safe-area-inset-left,0px));
+  grid-template-columns:minmax(0,1fr);grid-template-areas:"view" "info" "quiz" "nav"}
+#nav{grid-area:nav}#view{grid-area:view}#info{grid-area:info}#quiz{grid-area:quiz}
+@media(min-width:1100px){.shell{grid-template-columns:250px minmax(0,1fr);grid-template-areas:"nav view" "nav info" "nav quiz"}}
+@media(min-width:1600px){.shell{grid-template-columns:260px minmax(0,1fr) 440px;grid-template-areas:"nav view info" "nav view quiz";grid-template-rows:auto 1fr;align-items:start}
+  #nav,#side{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;scrollbar-width:thin}}
+@media(min-width:2300px){.shell{grid-template-columns:280px minmax(0,1fr) 460px 480px;grid-template-areas:"nav view info quiz";gap:20px}
+  #info,#quiz{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;scrollbar-width:thin}}
+.shell.home{grid-template-areas:"view";grid-template-columns:minmax(0,1fr)}
+.shell.home #nav,.shell.home #info,.shell.home #quiz{display:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.eyebrow{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin:0 0 6px}
+.note{color:var(--mute);font-size:13px}
+/* nav */
+.navg{margin:0 0 14px}
+.navg h3{font:600 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 6px;padding:0 8px}
+.nrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:7px 8px;cursor:pointer;font-size:14px;color:var(--ink)}
+.nrow:hover{background:var(--panel2)}
+.nrow[aria-current=true]{background:var(--panel2);box-shadow:inset 3px 0 0 var(--acc)}
+.nrow small{font:500 11px var(--mono);color:var(--mute)}
+.pips{display:flex;gap:3px;grid-column:1/-1}
+.pips i{width:14px;height:3px;border-radius:2px;background:var(--line2)}
+.pips i.ok{background:var(--ok)}.pips i.bad{background:var(--bad)}
+/* viewer */
+.vwrap{background:#000;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.vbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel)}
+.vbar .sp{flex:1}
+.tool{border:1px solid var(--line2);background:var(--panel2);border-radius:7px;padding:5px 10px;font:600 12px var(--body);color:var(--mute);cursor:pointer;min-height:32px}
+.tool[aria-pressed=true]{color:#03110d;background:var(--acc);border-color:var(--acc)}
+.tool.hot[aria-pressed=true]{background:var(--hot);border-color:var(--hot);color:#1d1100}
+.wl{display:flex;align-items:center;gap:6px;font:500 11px var(--mono);color:var(--mute)}
+.wl input{width:90px;accent-color:var(--acc)}
+.stage{--vh:calc(100vh - 190px);position:relative;overflow:auto;max-height:calc(100vh - 150px);display:grid;place-items:center;background:#000}
+@media(max-width:1599px){.stage{--vh:72vh;max-height:80vh}}
+.frame{position:relative;width:100%;margin:auto;transform-origin:center top}
+.frame img{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+.frame svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.rg{fill:transparent;stroke:transparent;cursor:crosshair;transition:fill .12s,stroke .12s}
+.rg{vector-effect:non-scaling-stroke}
+.show .rg{stroke:rgba(95,224,195,.55);stroke-width:1.2}
+.rg:hover,.rg.on{fill:rgba(95,224,195,.22);stroke:var(--acc);stroke-width:2}
+.rg.terr{fill:var(--tc);fill-opacity:.0;stroke:var(--tc);stroke-opacity:.5}
+.tshow .rg.terr{fill-opacity:.28}
+.rg.terr:hover,.rg.terr.on{fill-opacity:.45;stroke-opacity:1}
+.rg.abn{fill:rgba(255,176,74,.18);stroke:var(--hot);stroke-width:2.2;stroke-dasharray:6 4;animation:dash 1.6s linear infinite}
+.rg.abn:hover,.rg.abn.on{fill:rgba(255,176,74,.34)}
+.rg.target{fill:rgba(255,176,74,.35);stroke:var(--hot);stroke-width:2.5;animation:pulse 1.3s ease-in-out infinite}
+@keyframes dash{to{stroke-dashoffset:-20}}
+@keyframes pulse{50%{fill:rgba(255,176,74,.12)}}
+@media(prefers-reduced-motion:reduce){.rg.abn,.rg.target{animation:none}}
+.dicom{position:absolute;pointer-events:none;font:500 11px/1.45 var(--mono);color:rgba(220,235,245,.8);text-shadow:0 1px 2px #000;padding:8px 10px}
+.dicom.tl{left:0;top:0}.dicom.tr{right:0;top:0;text-align:right}.dicom.bl{left:0;bottom:0}.dicom.br{right:0;bottom:0;text-align:right}
+.tip{position:fixed;z-index:40;pointer-events:none;max-width:340px;background:rgba(9,13,17,.96);border:1px solid var(--acc);border-radius:10px;padding:9px 12px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.tip b{display:block;font:700 16px var(--disp);letter-spacing:.02em;color:var(--acc)}
+.tip.hot{border-color:var(--hot)}.tip.hot b{color:var(--hot)}
+.tip[hidden]{display:none}
+.src{font-size:12px;color:var(--dim);padding:8px 12px;border-top:1px solid var(--line);background:var(--panel)}
+.src a{color:var(--mute)}
+/* structure card */
+#card h2{font-size:28px;line-height:1.05;margin-bottom:10px}
+#card dl{display:grid;gap:10px;margin:0}
+#card dt{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+#card dd{margin:2px 0 0}
+#card dd.l{border-left:3px solid var(--hot);padding-left:10px}
+.empty{color:var(--mute)}
+.empty b{color:var(--ink)}
+/* lesson body */
+.lesson p,.lesson li{max-width:70ch}
+.lesson ol.ladder{list-style:none;padding:0;display:grid;gap:6px;margin:12px 0}
+.ladder li{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:var(--panel2)}
+.ladder li::before{content:"";width:34px;height:18px;border-radius:4px;background:var(--sw);border:1px solid var(--line2);flex:none}
+.ladder li[data-d=air]{--sw:#050505}.ladder li[data-d=fat]{--sw:#3a3a3a}.ladder li[data-d=soft]{--sw:#7b7b7b}.ladder li[data-d=bone]{--sw:#d8d8d8}.ladder li[data-d=metal]{--sw:#fff}
+.ladder li.on{border-color:var(--hot)}
+table.mini{border-collapse:collapse;font-size:13.5px;margin:10px 0;width:100%}
+table.mini th,table.mini td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left}
+table.mini th{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.thumbs button{border:1px solid var(--line2);background:#000;border-radius:8px;padding:0;overflow:hidden;cursor:pointer;text-align:left}
+.thumbs button[aria-pressed=true]{border-color:var(--acc)}
+.thumbs img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.thumbs span{display:block;padding:4px 7px;font:600 11px var(--mono);color:var(--mute)}
+/* history */
+.hx{border-left:3px solid var(--acc);padding:2px 0 2px 12px;margin:10px 0 0;font-size:15.5px}
+/* quiz */
+.qhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.chip{font:600 11px var(--mono);letter-spacing:.06em;padding:3px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line2);color:var(--mute)}
+.chip.miss{color:var(--bad);border-color:rgba(255,95,119,.4)}
+.bmk{margin-left:auto;border:1px solid rgba(246,196,69,.5);background:none;color:var(--bm);border-radius:999px;padding:4px 11px;font:600 12px var(--body);cursor:pointer;min-height:30px}
+.bmk[aria-pressed=true]{background:var(--bm);color:#1b1400}
+.qtext{font:600 17px/1.45 var(--body);margin:8px 0 12px}
+@media(min-width:2300px){.qtext{font-size:18px}}
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--line2);background:var(--panel2);border-radius:10px;padding:10px 12px;cursor:pointer;min-height:46px;font-size:14.5px;line-height:1.45}
+.opt:hover:not([disabled]){border-color:var(--acc)}
+.opt b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--line);font:600 12px var(--mono)}
+.opt.sel{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.opt.sel b{background:var(--acc);color:#03110d}
+.opt.ok{background:var(--okbg);border-color:var(--ok)}
+.opt.ok b{background:var(--ok);color:#02150a}
+.opt.bad{background:var(--badbg);border-color:var(--bad)}
+.opt[disabled]{cursor:default}
+.exp{margin-top:12px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--hot);border-radius:10px;padding:11px 14px;font-size:14.5px}
+.exp .v{font:700 18px var(--disp);letter-spacing:.03em;display:block;margin-bottom:4px}
+.exp .v.ok{color:var(--ok)}.exp .v.bad{color:var(--bad)}
+.extra{margin-top:10px;font-size:13.5px;color:var(--mute)}
+.qnav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.btn{border:1px solid var(--line2);background:var(--panel2);border-radius:9px;padding:10px 16px;font:600 14px var(--body);cursor:pointer;min-height:42px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#03110d}
+.btn.ghost{background:none;border-style:dashed}
+.btn[disabled]{opacity:.35;cursor:default}
+.dots{display:flex;gap:5px;flex-wrap:wrap;margin-top:12px}
+.dot{width:28px;height:28px;border-radius:7px;border:1px solid var(--line2);background:var(--panel2);font:600 11px var(--mono);color:var(--mute);cursor:pointer;padding:0}
+.dot.cur{outline:2px solid var(--acc);color:var(--ink)}
+.dot.ok{background:var(--okbg);border-color:var(--ok);color:var(--ink)}.dot.bad{background:var(--badbg);border-color:var(--bad);color:var(--ink)}
+.keys{font-size:12px;color:var(--dim);margin-top:12px}
+kbd{font:600 11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--mute)}
+.done{text-align:center;padding:10px 0}
+.done .big{font:700 64px/1 var(--disp);color:var(--acc)}
+/* home */
+.hero{padding:10px 0 6px}
+.hero h1{font-size:clamp(38px,4vw,64px);line-height:.95;text-transform:uppercase;letter-spacing:.02em}
+.hero p{color:var(--mute);max-width:70ch;font-size:16px}
+.path{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin:18px 0}
+.stage-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.stage-card .im{height:190px;background:#000 center/cover no-repeat;position:relative}
+.stage-card .im span{position:absolute;left:12px;bottom:10px;font:600 11px var(--mono);color:#fff;text-shadow:0 1px 3px #000;letter-spacing:.12em}
+.stage-card .bd{padding:14px 16px;display:grid;gap:8px;flex:1;align-content:start}
+.stage-card h2{font-size:26px}
+.stage-card ul{margin:0;padding-left:18px;color:var(--mute);font-size:14px}
+.stage-card .ft{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line)}
+.stage-card .ft .meter{flex:1;width:auto}
+.dgrid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.dcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:6px;align-content:start}
+.dcard h3{font-size:22px}
+.dcard .m{font:500 11.5px var(--mono);color:var(--acc)}
+.dcard p{margin:0;font-size:14px}
+.dcard .k{color:var(--mute);font-size:13.5px}
+.dcard .cs{display:flex;gap:6px;flex-wrap:wrap}
+.lnk{border:1px solid var(--line2);background:var(--panel2);border-radius:999px;padding:3px 10px;font-size:12.5px;cursor:pointer}
+.lnk:hover{border-color:var(--acc)}
+.stats{display:flex;gap:22px;flex-wrap:wrap;font:500 13px var(--mono);color:var(--mute);margin-top:6px}
+.stats b{display:block;font:700 30px var(--disp);color:var(--ink)}
+@media(max-width:700px){.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex-basis:100%;order:3}.tab{white-space:nowrap}.hud .meter{display:none}.stage-card .im{height:150px}}
+</style>
+
+<header class="top">
+  <button class="brand" data-go="home"><b>Reading Room</b><span>RADIOLOGY</span></button>
+  <nav class="tabs" id="tabs"></nav>
+  <div class="hud"><span><b id="hudN">0</b>/<span id="hudT">0</span> answered</span><div class="meter"><i id="hudBar" style="width:0"></i></div><span><b id="hudPct">–</b> correct</span><span id="sync">local</span></div>
+</header>
+<div class="shell" id="shell">
+  <aside id="nav"></aside>
+  <main id="view"><div class="panel"><p class="eyebrow">Loading</p><p class="note">Preparing real cases and the anatomy atlas…</p></div></main>
+  <section id="info"></section>
+  <section id="quiz"></section>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+(()=>{
+const $=(s,r=document)=>r.querySelector(s), esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let C=null; const Q={}; const SETS={};
+const DIVN={chest:'Chest',neuro:'Neuro',abdo:'Abdomen & GU',msk:'Musculoskeletal'};
+const TERRC={ACA:'#5fa8ff',MCA:'#5fe0c3',PCA:'#ff8fd1'};
+/* ---------- persistence: db (per-user, private) with localStorage mirror ---------- */
+let P={ans:{},bm:{}}; let dbRef=null, saving=false, dirty=false;
+try{const s=JSON.parse(localStorage.getItem('rr-progress')||'null'); if(s&&s.ans) P=s;}catch(e){}
+function persist(){
+  try{localStorage.setItem('rr-progress',JSON.stringify(P))}catch(e){}
+  dirty=true; flush();
+}
+async function flush(){
+  if(!dbRef||saving||!dirty) return; saving=true; dirty=false;
+  try{await dbRef.set({ans:P.ans,bm:P.bm,updated:Date.now()}); $('#sync').textContent='saved';}
+  catch(e){$('#sync').textContent='not saved'; }
+  saving=false; if(dirty) setTimeout(flush,800);
+}
+(async()=>{
+  try{
+    if(!window.claude?.use) return;
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!db||!user) return;
+    const id=await user.id(); if(!id) return;
+    const ref=db.doc('data/users/'+id+'/progress');
+    const snap=await Promise.race([ref.get(),new Promise((_,j)=>setTimeout(()=>j('t'),10000))]);
+    if(snap.exists){const d=snap.data()||{};
+      // merge: keep whichever has more answers per question (latest timestamp wins)
+      for(const [k,v] of Object.entries(d.ans||{})){ if(!P.ans[k]||(v[1]||0)>(P.ans[k][1]||0)) P.ans[k]=v; }
+      P.bm={...(d.bm||{}),...P.bm};
+    }
+    dbRef=ref; $('#sync').textContent='synced'; dirty=true; flush(); refresh();
+  }catch(e){ $('#sync').textContent='local'; }
+})();
+/* ---------- seeded shuffle ---------- */
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function rng(seed){let a=seed;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function perm(n,seed){const r=rng(hash(seed)),p=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(r()*(i+1));[p[i],p[j]]=[p[j],p[i]]}return p}
+/* ---------- build question registry ---------- */
+function reg(set,items){SETS[set.id]={...set,qids:items.map(q=>q.qid)}; items.forEach(q=>{q.set=set.id; Q[q.qid]=q;});}
+function build(){
+  C.lessons.forEach(L=>reg({id:L.id,type:'learn',title:L.title,img:L.img},L.qs.map((q,i)=>({...q,qid:L.id+':'+i,ctx:{img:L.img,size:L.size}}))));
+  C.cases.forEach(c=>reg({id:c.id,type:'case',title:c.title,img:c.img,div:c.div},c.qs.map((q,i)=>({...q,qid:c.id+':'+i,ctx:{img:c.img,size:c.size,regions:c.regions,abn:true,revealAfter:0,src:c.src,mod:c.mod}}))));
+  C.anat.forEach(a=>{
+    const items=[];
+    a.layers.forEach(l=>{const names=l.regions.map(r=>r.n);
+      l.regions.forEach(r=>{
+        const others=perm(names.length,a.id+r.n).map(i=>names[i]).filter(n=>n!==r.n).slice(0,4);
+        items.push({qid:`${a.id}:${l.id}:${r.n}`,q:`Which ${l.id==='t'?'arterial territory':'structure'} is highlighted in amber?`,o:[r.n,...others],
+          e:`<b>${esc(r.n)}</b> — ${esc(r.fn)}<br><b>Supply:</b> ${esc(r.supply)}<br><b>If it goes wrong:</b> <mark>${esc(r.lesion)}</mark><br><b>On this image:</b> ${esc(r.look)}`,
+          ctx:{img:a.img,size:a.size,layers:a.layers,target:{layer:l.id,n:r.n},src:a.src,mod:a.mod}});
+      });});
+    reg({id:a.id,type:'atlas',title:a.title,img:a.img},items);
+  });
+  reg({id:'first',type:'div',title:'Best first imaging test'},C.first.map((q,i)=>({...q,qid:'first:'+i,ctx:null})));
+}
+/* ---------- stats ---------- */
+function setStats(id){const s=SETS[id];let n=0,c=0;s.qids.forEach(q=>{const a=P.ans[q];if(a){n++;if(a[0])c++}});return{n,c,t:s.qids.length}}
+function missed(){return Object.keys(Q).filter(k=>P.ans[k]&&!P.ans[k][0])}
+function bms(){return Object.keys(P.bm).filter(k=>P.bm[k]&&Q[k])}
+function refresh(){
+  const all=Object.keys(Q),done=all.filter(k=>P.ans[k]),cor=done.filter(k=>P.ans[k][0]);
+  $('#hudN').textContent=done.length;$('#hudT').textContent=all.length;$('#hudBar').style.width=(100*done.length/all.length)+'%';
+  $('#hudPct').textContent=done.length?Math.round(100*cor.length/done.length)+'%':'–';
+  renderTabs();
+}
+/* ---------- routing ---------- */
+const TABS=[['home','Path'],['learn','1 · Foundations'],['atlas','2 · Anatomy atlas'],['div','3 · Divisions'],['case','4 · Real cases'],['missed','Missed'],['bm','Bookmarks']];
+let route={v:'home',id:null};
+function renderTabs(){
+  const m=missed().length,b=bms().length;
+  $('#tabs').innerHTML=TABS.map(([v,l])=>`<button class="tab" data-go="${v}" aria-current="${route.v===v}">${l}${v==='missed'&&m?`<em>${m}</em>`:''}${v==='bm'&&b?`<em class="b">${b}</em>`:''}</button>`).join('');
+}
+function go(v,id){location.hash=id?`${v}-${id}`:v}
+function parse(){const h=location.hash.slice(1);const i=h.indexOf('-');return i<0?{v:h||'home',id:null}:{v:h.slice(0,i),id:h.slice(i+1)}}
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go,g.dataset.id)}});
+window.addEventListener('hashchange',render);
+/* ---------- viewer ---------- */
+const V={el:null,opts:null,zoom:1,b:100,c:100,inv:false,labels:false,terr:false,reveal:false,pinned:null};
+function shape(r,cls,extra=''){
+  const d=`data-n="${esc(r.n)}" class="rg ${cls}" ${extra}`;
+  if(r.p) return `<polygon ${d} points="${r.p.map(p=>p.join(',')).join(' ')}"/>`;
+  const [cx,cy,rx,ry]=r.e; return `<ellipse ${d} cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}"/>`;
+}
+function viewer(o){
+  // o: {img,size,layers?,regions?(abn),abn?,target?,src,mod,title,reveal}
+  V.opts=o; V.pinned=null;
+  const layers=o.layers||[];
+  const hasT=layers.some(l=>l.id==='t');
+  const lockTarget=o.target&&!o.answered;
+  let svg='';
+  layers.forEach(l=>{
+    if(lockTarget && l.id!==o.target.layer) return;
+    l.regions.forEach(r=>{
+      if(lockTarget){ if(r.n===o.target.n) svg+=shape(r,'target',`data-l="${l.id}"`); return; }
+      const isT=l.id==='t'; const tc=isT?TERRC[r.n.split(' ')[0]]:'';
+      const tgt=o.target&&o.target.n===r.n&&o.target.layer===l.id?' target':'';
+      svg+=shape(r,(isT?'terr':'')+tgt,`data-l="${l.id}" ${isT?`style="--tc:${tc}"`:''}`);
+    });
+  });
+  if(o.abn&&o.reveal) o.regions.forEach(r=>svg+=shape(r,'abn','data-l="abn"'));
+  const W=o.size[0],H=o.size[1];
+  const f=`filter:brightness(${V.b}%) contrast(${V.c}%) ${V.inv?'invert(1)':''}`;
+  return `<div class="vwrap"><div class="vbar">
+      ${layers.length&&!lockTarget?`<button class="tool" data-t="labels" aria-pressed="${V.labels}">Outlines <kbd>L</kbd></button>`:''}
+      ${hasT&&!lockTarget?`<button class="tool" data-t="terr" aria-pressed="${V.terr}">Vascular territories <kbd>T</kbd></button>`:''}
+      ${o.abn?`<button class="tool hot" data-t="reveal" aria-pressed="${!!o.reveal}">Highlight abnormality <kbd>H</kbd></button>`:''}
+      <span class="sp"></span>
+      <label class="wl">Bright<input id="wlB" type="range" min="40" max="180" value="${V.b}"></label>
+      <label class="wl">Contrast<input id="wlC" type="range" min="40" max="220" value="${V.c}"></label>
+      <button class="tool" data-t="inv" aria-pressed="${V.inv}">Invert</button>
+      <button class="tool" data-t="zoom">${V.zoom===1?'Zoom ×1.6':'Fit'}</button>
+      <button class="tool" data-t="reset">Reset</button>
+    </div>
+    <div class="stage"><div class="frame ${V.labels?'show':''} ${V.terr?'tshow':''}" style="width:min(${V.zoom*100}%, calc(var(--vh) * ${(W/H*V.zoom).toFixed(3)}))">
+      <img src="img/${o.img}.jpg" alt="${esc(o.title||'radiograph')}" style="${f}" width="${W}" height="${H}">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none">${svg}</svg>
+      <div class="dicom tl">${esc(o.mod||'')}<br>${esc(o.title||'')}</div>
+      <div class="dicom tr">W ${V.c} · L ${V.b}${V.inv?' · INV':''}</div>
+      <div class="dicom bl">${o.abn?(o.reveal?'ABNORMALITY SHOWN':'FIND THE ABNORMALITY'):(lockTarget?'IDENTIFY THE HIGHLIGHT':'HOVER TO LEARN')}</div>
+    </div></div>
+    ${o.src?`<div class="src">Image: <a href="${o.src.u}" target="_blank" rel="noopener">${esc(o.src.t)}</a> — real patient image, used for teaching with attribution.</div>`:''}
+  </div>`;
+}
+function findRegion(l,n){
+  const o=V.opts; if(!o) return null;
+  if(l==='abn') return {...o.regions.find(r=>r.n===n),abn:true};
+  const L=(o.layers||[]).find(x=>x.id===l); return L&&L.regions.find(r=>r.n===n);
+}
+function bindViewer(root){
+  const tip=$('#tip');
+  root.querySelectorAll('.rg').forEach(el=>{
+    const l=el.dataset.l,n=el.dataset.n;
+    el.addEventListener('mouseenter',()=>{
+      if(el.classList.contains('target')&&!V.opts.answered) return;
+      const r=findRegion(l,n); if(!r) return;
+      tip.className='tip'+(r.abn?' hot':''); tip.innerHTML=`<b>${esc(r.n)}</b>${esc(r.abn?r.look:r.fn)}`; tip.hidden=false;
+      if(!V.pinned) showCard(r);
+    });
+    el.addEventListener('mousemove',e=>{const x=Math.min(e.clientX+16,innerWidth-360),y=Math.min(e.clientY+16,innerHeight-120);tip.style.left=x+'px';tip.style.top=y+'px'});
+    el.addEventListener('mouseleave',()=>{tip.hidden=true});
+    el.addEventListener('click',()=>{
+      if(el.classList.contains('target')&&!V.opts.answered) return;
+      root.querySelectorAll('.rg.on').forEach(x=>x.classList.remove('on'));
+      if(V.pinned===l+n){V.pinned=null;return}
+      V.pinned=l+n; el.classList.add('on'); const r=findRegion(l,n); if(r) showCard(r);
+    });
+  });
+  const img=root.querySelector('.frame img');
+  const upd=()=>{if(img) img.style.filter=`brightness(${V.b}%) contrast(${V.c}%) ${V.inv?'invert(1)':''}`; const d=root.querySelector('.dicom.tr'); if(d) d.textContent=`W ${V.c} · L ${V.b}${V.inv?' · INV':''}`;};
+  root.querySelector('#wlB')?.addEventListener('input',e=>{V.b=+e.target.value;upd()});
+  root.querySelector('#wlC')?.addEventListener('input',e=>{V.c=+e.target.value;upd()});
+  root.querySelectorAll('[data-t]').forEach(b=>b.addEventListener('click',()=>tool(b.dataset.t)));
+}
+function tool(t){
+  if(t==='labels'){V.labels=!V.labels}
+  else if(t==='terr'){V.terr=!V.terr}
+  else if(t==='reveal'){ if(!V.opts?.abn) return; V.opts.reveal=!V.opts.reveal; }
+  else if(t==='inv'){V.inv=!V.inv}
+  else if(t==='zoom'){V.zoom=V.zoom===1?1.6:1}
+  else if(t==='reset'){V.zoom=1;V.b=100;V.c=100;V.inv=false}
+  drawViewer();
+}
+function drawViewer(){ if(!V.opts) return; const host=$('#vhost'); if(!host) return; host.innerHTML=viewer(V.opts); bindViewer(host); }
+function showCard(r){
+  const host=$('#card'); if(!host) return;
+  if(r.abn){ host.innerHTML=`<p class="eyebrow" style="color:var(--hot)">Abnormality</p><h2>${esc(r.n)}</h2><p>${esc(r.look)}</p>`; return; }
+  host.innerHTML=`<p class="eyebrow">Structure</p><h2>${esc(r.n)}</h2><dl>
+    <div><dt>What it does</dt><dd>${esc(r.fn)}</dd></div>
+    <div><dt>Blood supply / relations</dt><dd>${esc(r.supply)}</dd></div>
+    <div><dt>When it goes wrong → how the patient presents</dt><dd class="l">${esc(r.lesion)}</dd></div>
+    <div><dt>How it looks on this image</dt><dd>${esc(r.look)}</dd></div></dl>`;
+}
+/* ---------- quiz runner ---------- */
+let CUR={qids:[],i:0,sel:null,title:'',mode:''};
+function startDeck(qids,title,mode,opts={}){
+  CUR={qids,i:0,sel:null,title,mode,...opts};
+  const first=qids.findIndex(q=>!P.ans[q]); CUR.i=first<0?0:first;
+}
+function curQ(){return Q[CUR.qids[CUR.i]]}
+/* In Missed mode every question is asked again: it counts as answered only once retried in this session. */
+function ansOf(qid){return CUR.mode==='missed'?(CUR.done&&CUR.done[qid]):P.ans[qid]}
+function drawQuiz(){
+  const host=$('#quiz'); if(!host) return;
+  if(!CUR.qids.length){host.innerHTML=`<div class="panel"><p class="eyebrow">${esc(CUR.title)}</p><p class="empty">${CUR.mode==='missed'?'No missed questions yet. Every wrong or "I don\'t know" answer lands here.':'No bookmarks yet. Press <kbd>B</kbd> on any question to save it here.'}</p></div>`;return}
+  if(CUR.i>=CUR.qids.length){
+    const n=CUR.qids.length,c=CUR.qids.filter(q=>P.ans[q]?.[0]).length;
+    host.innerHTML=`<div class="panel done"><p class="eyebrow">${esc(CUR.title)} · complete</p><div class="big">${c}/${n}</div><p class="note">${c===n?'Clean sweep.':'Wrong answers are saved in Missed.'}</p>
+      <div class="qnav" style="justify-content:center"><button class="btn" id="again">Restart this set</button>${CUR.next?`<button class="btn pri" data-go="${CUR.next[0]}" data-id="${CUR.next[1]}">Next: ${esc(CUR.next[2])} →</button>`:''}</div></div>`;
+    $('#again').onclick=()=>{CUR.qids.forEach(q=>delete P.ans[q]);persist();CUR.i=0;CUR.sel=null;afterMove();};
+    return;
+  }
+  const q=curQ(), a=ansOf(q.qid), order=perm(q.o.length,q.qid), answered=!!a;
+  const S=SETS[q.set]; const setT=(S.type==='case'&&!S.qids.some(id=>P.ans[id]))?'Real case · '+DIVN[S.div]:S.title;
+  host.innerHTML=`<div class="panel">
+    <div class="qhead"><span class="chip">${esc(setT)}</span><span class="chip mono">Q ${CUR.i+1}/${CUR.qids.length}</span>${CUR.mode==='missed'?'<span class="chip miss">missed</span>':''}
+      <button class="bmk" id="bmk" aria-pressed="${!!P.bm[q.qid]}">${P.bm[q.qid]?'★ Saved':'☆ Save'} <kbd>B</kbd></button></div>
+    <div class="qtext">${esc(q.q)}</div>
+    <div class="opts">${order.map((oi,k)=>{
+      let cls=''; if(answered){ if(oi===0) cls='ok'; else if(a[2]===oi) cls='bad'; } else if(CUR.sel===k) cls='sel';
+      return `<button class="opt ${cls}" data-k="${k}" ${answered?'disabled':''}><b>${k+1}</b><span>${esc(q.o[oi])}</span></button>`}).join('')}</div>
+    ${answered?`<div class="exp"><span class="v ${a[0]?'ok':'bad'}">${a[0]?'Correct':(a[2]===-1?'Not sure — here is the answer':'Not quite')}</span>${q.e}</div>`:''}
+    ${answered&&q.extraNote?`<p class="extra">${esc(q.extraNote)}</p>`:''}
+    <div class="qnav">
+      <button class="btn" id="prev" ${CUR.i===0?'disabled':''}>← Prev</button>
+      ${answered?`<button class="btn pri" id="next">Next →</button>`:`<button class="btn ghost" id="idk">I don't know <kbd>0</kbd></button><button class="btn pri" id="sub" ${CUR.sel===null?'disabled':''}>Submit <kbd>↵</kbd></button>`}
+    </div>
+    <div class="dots">${CUR.qids.map((id,k)=>{const x=ansOf(id);return `<button class="dot ${k===CUR.i?'cur':''} ${x?(x[0]?'ok':'bad'):''}" data-j="${k}" aria-label="Question ${k+1}">${k+1}</button>`}).join('')}</div>
+    <p class="keys"><kbd>1</kbd>–<kbd>5</kbd> pick · <kbd>↵</kbd> submit / next · <kbd>0</kbd> I don't know · <kbd>B</kbd> save · <kbd>⌫</kbd> clear · <kbd>←</kbd><kbd>→</kbd> move${V.opts?.abn?' · <kbd>H</kbd> highlight':''}${V.opts?.layers?' · <kbd>L</kbd> outlines':''}</p>
+  </div>`;
+  host.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{CUR.sel=+b.dataset.k;drawQuiz()});
+  host.querySelectorAll('.dot').forEach(b=>b.onclick=()=>{CUR.i=+b.dataset.j;CUR.sel=null;afterMove()});
+  $('#prev').onclick=()=>move(-1); $('#next')&&($('#next').onclick=()=>move(1));
+  $('#sub')&&($('#sub').onclick=submit); $('#idk')&&($('#idk').onclick=()=>answer(-1));
+  $('#bmk').onclick=toggleBm;
+}
+function submit(){ if(CUR.sel===null) return; answer(perm(curQ().o.length,curQ().qid)[CUR.sel]); }
+function answer(oi){
+  const q=curQ(); if(ansOf(q.qid)) return;
+  const rec=[oi===0?1:0,Date.now(),oi];
+  P.ans[q.qid]=rec; if(CUR.mode==='missed'){CUR.done=CUR.done||{};CUR.done[q.qid]=rec;}
+  CUR.sel=null; persist(); refresh();
+  if(q.ctx&&V.opts){ if(V.opts.abn) V.opts.reveal=true; if(V.opts.target) V.opts.answered=true; drawViewer();
+    if(V.opts.target){const r=findRegion(V.opts.target.layer,V.opts.target.n); if(r) showCard(r);} }
+  if(CUR.mode==='case'){const c=C.cases.find(x=>x.id===q.set); if(c){V.opts.title=c.title; drawViewer(); caseInfo(c,true);} }
+  drawQuiz();
+}
+function move(d){ CUR.i=Math.max(0,Math.min(CUR.qids.length,CUR.i+d)); CUR.sel=null; afterMove(); }
+function toggleBm(){const q=curQ(); if(!q) return; if(P.bm[q.qid]) delete P.bm[q.qid]; else P.bm[q.qid]=1; persist(); refresh(); drawQuiz();}
+function afterMove(){
+  const q=curQ();
+  if(CUR.syncViewer && q && q.ctx){ setViewerFor(q); }
+  else if(q && V.opts && V.opts.target){ setViewerFor(q); }
+  drawQuiz();
+}
+function setViewerFor(q){
+  const c=q.ctx; if(!c){ V.opts=null; const h=$('#vhost'); if(h) h.innerHTML=`<div class="panel"><p class="eyebrow">Clinical decision</p><h2 style="font-size:28px">Which test first?</h2><p class="note">No image for this one: pick the imaging test you would order first.</p></div>`; if(CUR.mode==='missed'||CUR.mode==='bm'){const i=$('#info'); if(i) i.innerHTML='';} return; }
+  const s=SETS[q.set];
+  if(c.target){ V.opts={img:c.img,size:c.size,layers:c.layers,target:c.target,answered:!!P.ans[q.qid],src:c.src,mod:c.mod,title:s.title}; }
+  else if(c.abn){ const rev=CUR.mode==='missed'?!!ansOf(q.qid):SETS[q.set].qids.some(id=>P.ans[id]);
+    V.opts={img:c.img,size:c.size,regions:c.regions,abn:true,reveal:rev,src:c.src,mod:c.mod,title:rev?s.title:'Unknown case'}; }
+  else { V.opts={img:c.img,size:c.size,title:s.title}; }
+  drawViewer();
+  if(CUR.mode==='missed'||CUR.mode==='bm'){ const host=$('#info'); if(host) host.innerHTML=infoFor(q); }
+}
+function infoFor(q){
+  const s=SETS[q.set];
+  if(s.type==='case'){const c=C.cases.find(x=>x.id===s.id); return `<div class="panel"><p class="eyebrow">${DIVN[c.div]} · real case</p><h2 style="font-size:28px">Case: ${esc(c.mod)}</h2><p class="hx">${esc(c.hx)}</p></div><div class="panel" id="card" style="margin-top:12px"><p class="empty">Hover over the highlighted area for the teaching point.</p></div>`}
+  return `<div class="panel" id="card"><p class="eyebrow">${esc(s.title)}</p><p class="empty">Hover over the image to learn each structure.</p></div>`;
+}
+document.addEventListener('keydown',e=>{
+  if(e.target.closest('input,textarea')||e.metaKey||e.ctrlKey||e.altKey) return;
+  const k=e.key.toLowerCase();
+  if(k==='l'&&V.opts){tool('labels');return} if(k==='t'&&V.opts?.layers){tool('terr');return} if(k==='h'&&V.opts?.abn){tool('reveal');return}
+  if(!CUR.qids.length||CUR.i>=CUR.qids.length) return;
+  const q=curQ(), answered=!!ansOf(q.qid);
+  if(/^[1-5]$/.test(k)&&!answered&&+k<=q.o.length){CUR.sel=+k-1;drawQuiz();e.preventDefault()}
+  else if(k==='enter'){e.preventDefault(); answered?move(1):submit()}
+  else if(k==='0'&&!answered){answer(-1)}
+  else if(k==='b'){toggleBm()}
+  else if(k==='backspace'&&!answered){CUR.sel=null;drawQuiz();e.preventDefault()}
+  else if(k==='arrowright'){move(1)} else if(k==='arrowleft'){move(-1)}
+});
+/* ---------- nav column ---------- */
+function pips(id){return `<span class="pips">${SETS[id].qids.map(q=>{const a=P.ans[q];return `<i class="${a?(a[0]?'ok':'bad'):''}"></i>`}).join('')}</span>`}
+function navList(){
+  const v=route.v;
+  if(v==='learn') return `<div class="navg"><h3>Foundations</h3>${C.lessons.map(L=>{const s=setStats(L.id);return `<button class="nrow" data-go="learn" data-id="${L.id}" aria-current="${route.id===L.id}"><span>${esc(L.title)}</span><small>${s.c}/${s.t}</small>${pips(L.id)}</button>`}).join('')}</div>`;
+  if(v==='atlas') return `<div class="navg"><h3>Anatomy atlas</h3>${C.anat.map(a=>{const s=setStats(a.id);return `<button class="nrow" data-go="atlas" data-id="${a.id}" aria-current="${route.id===a.id}"><span>${esc(a.title)}</span><small>${s.n}/${s.t}</small></button>`}).join('')}</div>`;
+  if(v==='case'||v==='div') return Object.entries(DIVN).map(([d,n])=>`<div class="navg"><h3>${n}</h3>${C.cases.filter(c=>c.div===d).map(c=>{const s=setStats(c.id);return `<button class="nrow" data-go="case" data-id="${c.id}" aria-current="${route.id===c.id}"><span>${s.n?esc(c.title):'Case · '+esc(c.mod.split('·')[0])}</span><small>${s.c}/${s.t}</small>${pips(c.id)}</button>`}).join('')}</div>`).join('');
+  return '';
+}
+/* ---------- pages ---------- */
+function shell(home){$('#shell').classList.toggle('home',!!home)}
+function render(){
+  route=parse(); renderTabs(); $('#tip').hidden=true; V.opts=null;
+  const {v,id}=route;
+  if(v==='learn') return pageLearn(id||C.lessons[0].id);
+  if(v==='atlas') return pageAtlas(id||C.anat[0].id);
+  if(v==='case') return pageCase(id||firstOpenCase());
+  if(v==='div') return pageDiv();
+  if(v==='missed'||v==='bm') return pageReview(v);
+  return pageHome();
+}
+function firstOpenCase(){const c=C.cases.find(c=>setStats(c.id).n<c.qs.length);return (c||C.cases[0]).id}
+function pageHome(){
+  shell(true);
+  const all=Object.keys(Q),done=all.filter(k=>P.ans[k]).length;
+  const st=t=>{const ids=Object.values(SETS).filter(s=>s.type===t).map(s=>s.id);let n=0,tt=0;ids.forEach(i=>{const s=setStats(i);n+=s.n;tt+=s.t});return [n,tt]};
+  const card=(go,img,label,title,lis,t)=>{const [n,tt]=st(t);return `<article class="stage-card"><div class="im" style="background-image:url(img/${img}.jpg)"><span>${label}</span></div>
+    <div class="bd"><h2>${title}</h2><ul>${lis.map(l=>`<li>${l}</li>`).join('')}</ul></div>
+    <div class="ft"><div class="meter"><i style="width:${tt?100*n/tt:0}%"></i></div><span class="mono note">${n}/${tt}</span><button class="btn pri" data-go="${go}">${n?'Continue':'Start'} →</button></div></article>`};
+  $('#view').innerHTML=`<section class="hero"><p class="eyebrow">Your radiology learning path</p><h1>Read real images.<br>Learn by answering.</h1>
+    <p>Start with how each modality makes an image, learn normal anatomy by hovering over real scans, see what each radiology division does, then work through ${C.cases.length} real cases of the most common conditions. Every step is a multiple-choice question; wrong answers go to <b>Missed</b> for review.</p>
+    <div class="stats"><span><b>${C.cases.length}</b>real cases</span><span><b>${C.anat.reduce((a,x)=>a+x.layers.reduce((b,l)=>b+l.regions.length,0),0)}</b>hoverable structures</span><span><b>${all.length}</b>MCQs</span><span><b>${done}</b>answered</span></div></section>
+    <div class="path">
+     ${card('learn','ct_abd_ax','STAGE 1','Foundations',['X-ray densities & the silhouette sign','CT Hounsfield units and windows','MRI T1 / T2 / FLAIR / DWI','Ultrasound language','Systematic CXR & CT head reading'],'learn')}
+     ${card('atlas','mri_ax_t2','STAGE 2','Anatomy atlas',['Hover any structure: function, supply, what happens when it fails','Brain vascular territories (ACA / MCA / PCA)','Chest X-ray, brain MRI, CT abdomen','"Identify the highlight" drills'],'atlas')}
+     ${card('div','cxr_normal','STAGE 3','Radiology divisions',['Neuro, chest, abdominal, MSK, cardiac, paeds, breast, IR, nuclear, emergency','Which test first? drill'],'div')}
+     ${card('case','n_edh','STAGE 4','Real cases',['Chest · Neuro · Abdomen & GU · MSK','Find the abnormality, then the diagnosis and the next step','Amber highlight shows exactly where it is'],'case')}
+    </div>`;
+  $('#nav').innerHTML='';$('#info').innerHTML='';$('#quiz').innerHTML='';
+}
+function pageLearn(id){
+  shell(false); const L=C.lessons.find(x=>x.id===id)||C.lessons[0]; const k=C.lessons.indexOf(L), nx=C.lessons[k+1];
+  $('#nav').innerHTML=navList();
+  V.opts={img:L.img,size:L.size,title:L.title,mod:'TEACHING IMAGE'};
+  if(L.widget==='dens'){const a=C.anat.find(a=>a.id==='x_cxr'); V.opts.layers=a.layers; V.opts.src=a.src;}
+  if(L.img==='cxr_normal'&&L.widget!=='dens'){const a=C.anat.find(a=>a.id==='x_cxr'); V.opts.layers=a.layers; V.opts.src=a.src;}
+  if(L.img==='ct_abd_ax'){const a=C.anat.find(a=>a.id==='x_ct'); V.opts.layers=a.layers; V.opts.src=a.src;}
+  if(L.img==='mri_ax_t2'){const a=C.anat.find(a=>a.id==='x_ax'); V.opts.layers=a.layers; V.opts.src=a.src;}
+  $('#view').innerHTML=`<div id="vhost"></div>`; drawViewer();
+  let w='';
+  if(L.widget==='window') w=`<p class="eyebrow" style="margin-top:12px">Try a window preset</p><div class="presets">${[['Soft tissue',100,100],['Lung',150,55],['Bone',75,190],['Narrow (brain-like)',95,210]].map(([n,b,c])=>`<button class="tool" data-wb="${b}" data-wc="${c}">${n}</button>`).join('')}</div>`;
+  if(L.widget==='mri') w=`<p class="eyebrow" style="margin-top:12px">Compare sequences</p><div class="thumbs">${[['mri_sag','T1 sagittal'],['mri_ax_t2','T2 axial'],['n_ms','FLAIR axial']].map(([i,n])=>`<button data-img="${i}" aria-pressed="${i===L.img}"><img src="img/${i}.jpg" alt="${n}"><span>${n}</span></button>`).join('')}</div>`;
+  $('#info').innerHTML=`<div class="panel lesson"><p class="eyebrow">Foundations ${k+1}/${C.lessons.length}</p><h2 style="font-size:30px;margin-bottom:6px">${esc(L.title)}</h2>${L.body}${w}</div><div class="panel" id="card" style="margin-top:12px"><p class="empty">Hover over the image to see what each structure is.</p></div>`;
+  $('#info').querySelectorAll('[data-wb]').forEach(b=>b.onclick=()=>{V.b=+b.dataset.wb;V.c=+b.dataset.wc;drawViewer()});
+  $('#info').querySelectorAll('[data-img]').forEach(b=>b.onclick=()=>{
+    const i=b.dataset.img, src={mri_sag:'x_sag',mri_ax_t2:'x_ax'}[i]; const a=C.anat.find(x=>x.id===src);
+    const cs=C.cases.find(c=>c.id===i);
+    V.opts=a?{img:i,size:a.size,layers:a.layers,src:a.src,mod:a.mod,title:a.title}:{img:i,size:cs.size,src:cs.src,mod:cs.mod,title:'FLAIR: CSF suppressed'};
+    $('#info').querySelectorAll('[data-img]').forEach(x=>x.setAttribute('aria-pressed',x===b)); drawViewer();
+  });
+  const DM={air:['Right upper zone','Left upper zone','Trachea','Right lower zone'],soft:['Heart (cardiac silhouette)','Right hilum','Left hilum'],bone:['Right clavicle','Left clavicle'],fat:[],metal:[]};
+  $('#info').querySelectorAll('.ladder li').forEach(li=>li.onclick=()=>{
+    $('#info').querySelectorAll('.ladder li').forEach(x=>x.classList.toggle('on',x===li));
+    const names=DM[li.dataset.d]; const host=$('#vhost');
+    host.querySelectorAll('.rg').forEach(r=>r.classList.toggle('on',names.includes(r.dataset.n)));
+    $('#card').innerHTML=names.length?`<p class="eyebrow">${li.textContent}</p><p>Highlighted: ${names.map(esc).join(', ')}.</p>`:`<p class="eyebrow">${li.textContent}</p><p>${li.dataset.d==='fat'?'Fat is the thin dark-grey layer under the skin of the chest wall and axillae — compare it with the paler muscle next to it.':'No metal on this film. ECG leads, lines, pacemakers and contrast are metal-dense: brilliant white.'}</p>`;
+  });
+  startDeck(SETS[L.id].qids,L.title,'learn',{next:nx?['learn',nx.id,nx.title]:['atlas','x_cxr','Anatomy atlas']}); drawQuiz();
+}
+function pageAtlas(id){
+  shell(false); const a=C.anat.find(x=>x.id===id)||C.anat[0]; const k=C.anat.indexOf(a), nx=C.anat[k+1];
+  $('#nav').innerHTML=navList();
+  $('#view').innerHTML=`<div id="vhost"></div>`;
+  $('#info').innerHTML=`<div class="panel"><p class="eyebrow">Anatomy atlas · ${esc(a.mod)}</p><h2 style="font-size:30px">${esc(a.title)}</h2><p class="note">Hover anywhere on the image: each structure tells you what it does, its blood supply, and how disease there presents. Click to pin. ${a.layers.length>1?'Press <kbd>T</kbd> for vascular territories.':''} Answer the drill to unlock free hovering on that structure.</p><p class="note">Radiological convention: the patient's <b>right</b> is on your <b>left</b>.</p></div><div class="panel" id="card" style="margin-top:12px"><p class="empty"><b>Hover a structure</b> to start.</p></div>`;
+  // Explore first: every structure hoverable. The drill locks the image to one highlighted target.
+  V.opts={img:a.img,size:a.size,layers:a.layers,src:a.src,mod:a.mod,title:a.title}; drawViewer();
+  CUR={qids:[],i:0,sel:null,title:a.title,mode:'explore'};
+  const s=setStats(a.id);
+  $('#quiz').innerHTML=`<div class="panel"><p class="eyebrow">Identify drill</p><h2 style="font-size:26px">Quiz me on this image</h2><p class="note">${s.t} structures. One is highlighted in amber; pick its name from 5 options. Each answer explains function, blood supply and what disease there looks like. ${s.n?`You have answered ${s.n}, ${s.c} correctly.`:''}</p><div class="qnav"><button class="btn pri" id="drill">${s.n&&s.n<s.t?'Continue drill':'Start drill'} →</button>${nx?`<button class="btn" data-go="atlas" data-id="${nx.id}">Next image: ${esc(nx.title)}</button>`:''}</div></div>`;
+  $('#drill').onclick=()=>{ startDeck(SETS[a.id].qids,a.title,'atlas',{next:nx?['atlas',nx.id,nx.title]:['div','','Divisions']}); const q=curQ(); if(q) setViewerFor(q); drawQuiz(); };
+}
+function pageCase(id){
+  shell(false); const c=C.cases.find(x=>x.id===id)||C.cases[0]; const k=C.cases.indexOf(c), nx=C.cases[k+1];
+  $('#nav').innerHTML=navList();
+  const any=SETS[c.id].qids.some(q=>P.ans[q]);
+  V.opts={img:c.img,size:c.size,regions:c.regions,abn:true,reveal:any,src:c.src,mod:c.mod,title:any?c.title:'Unknown case'};
+  $('#view').innerHTML=`<div id="vhost"></div>`; drawViewer();
+  caseInfo(c,any);
+  startDeck(SETS[c.id].qids,c.title,'case',{next:nx?['case',nx.id,'next case']:['missed','','review Missed']});
+  drawQuiz();
+}
+function caseInfo(c,any){
+  const k=C.cases.indexOf(c);
+  $('#info').innerHTML=`<div class="panel"><p class="eyebrow">${DIVN[c.div]} · real case ${k+1}/${C.cases.length}</p><h2 style="font-size:30px">${any?esc(c.title):'What do you see?'}</h2><p class="hx">${esc(c.hx)}</p>${any?`<p class="extra">${esc(c.extra)}</p>`:`<p class="note" style="margin-top:10px">Look first, then answer. The abnormality is outlined in amber after your first answer (or press <kbd>H</kbd> to peek).</p>`}</div><div class="panel" id="card" style="margin-top:12px"><p class="empty">${any?'<b>Hover the amber outline</b> on the image for the teaching point.':'Study the image before you answer.'}</p></div>`;
+}
+function pageDiv(){
+  shell(false); $('#nav').innerHTML=navList();
+  $('#view').innerHTML=`<div class="panel" style="margin-bottom:14px"><p class="eyebrow">Stage 3</p><h2 style="font-size:34px">The divisions of radiology</h2><p class="note">Each subspecialty owns a body system and a set of tools. Pick the right first test, and the rest of the work-up follows.</p></div>
+    <div class="dgrid">${C.divisions.map(d=>{const cs=C.cases.filter(c=>c.div===d.id||(d.id==='er'&&['n_edh','c_tptx','c_free'].includes(c.id)));return `<article class="dcard"><h3>${esc(d.name)}</h3><span class="m">${esc(d.mods)}</span><p>${esc(d.what)}</p><p class="k">${esc(d.key)}</p>${cs.length?`<div class="cs">${cs.map(c=>`<button class="lnk" data-go="case" data-id="${c.id}">${esc(setStats(c.id).n?c.title:'Case: '+c.mod.split('·')[0])}</button>`).join('')}</div>`:''}</article>`}).join('')}</div>`;
+  $('#info').innerHTML=`<div class="panel"><p class="eyebrow">Drill</p><h2 style="font-size:28px">Best first imaging test</h2><p class="note">Clinical scenario → which test do you order first? This is the decision you will make most often as a doctor.</p></div>`;
+  V.opts=null; startDeck(SETS.first.qids,'Best first test','div',{next:['case',C.cases[0].id,'Real cases']}); drawQuiz();
+}
+function pageReview(v){
+  shell(false);
+  const ids=v==='missed'?missed():bms();
+  $('#nav').innerHTML=`<div class="navg"><h3>${v==='missed'?'Missed':'Bookmarked'}</h3>${ids.length?ids.map((q,k)=>`<button class="nrow" data-j="${k}"><span>${esc(SETS[Q[q].set].title)}</span><small>Q${SETS[Q[q].set].qids.indexOf(q)+1}</small></button>`).join(''):'<p class="note" style="padding:0 8px">Nothing here yet.</p>'}</div>`;
+  $('#view').innerHTML=`<div id="vhost"></div>`; $('#info').innerHTML='';
+  startDeck(ids,v==='missed'?'Missed questions':'Bookmarks',v,{syncViewer:true}); CUR.i=0;
+  $('#nav').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{CUR.i=+b.dataset.j;CUR.sel=null;afterMove()});
+  if(ids.length){ afterMove(); }
+  else { $('#view').innerHTML=`<div class="panel"><p class="eyebrow">${v==='missed'?'Missed':'Bookmarks'}</p><p class="empty">${v==='missed'?'Answer some questions first — anything wrong or "I don\'t know" shows up here to retry.':'Press <kbd>B</kbd> on any question to bookmark it.'}</p></div>`; drawQuiz(); }
+}
+/* ---------- boot ---------- */
+fetch('content.json').then(r=>r.json()).then(d=>{C=d;build();refresh();render();}).catch(()=>{$('#view').innerHTML='<div class="panel"><p class="eyebrow">Could not load</p><p>The case library did not load. Reload the page to try again.</p></div>'});
+})();
+</script>

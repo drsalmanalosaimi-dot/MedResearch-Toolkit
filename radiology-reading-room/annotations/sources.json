@@ -1,0 +1,242 @@
+{
+ "c_tptx": {
+  "pmc": "PMC8861998",
+  "j": "J Med Case Rep",
+  "lic": "by",
+  "cap": "Chest x-ray of tension pneumothorax: Large right-sided tension pneumothorax causing deviation of the mediastinum to the left. The left lung is compressed",
+  "size": [
+   512,
+   418
+  ]
+ },
+ "c_sptx": {
+  "pmc": "PMC6027734",
+  "j": "J Med Case Rep",
+  "lic": "by",
+  "cap": "Radiographic findings of a standing chest X-ray revealed a right-sided primary spontaneous pneumothorax (approximately 30%) with a small amount of pleural effusion",
+  "size": [
+   510,
+   512
+  ]
+ },
+ "c_pna": {
+  "pmc": "PMC12478500",
+  "j": "JACC Case Rep",
+  "lic": "?",
+  "cap": "Chest X-Ray on Admission Showing Right Upper and Middle Zone Consolidation With Presence of Air Bronchogram",
+  "size": [
+   512,
+   460
+  ]
+ },
+ "c_eff": {
+  "pmc": "PMC9152858",
+  "j": "Intern Med",
+  "lic": "byncnd",
+  "cap": "Chest X-ray on admission. Massive pleural effusion was detected in his left lung field.",
+  "size": [
+   484,
+   512
+  ]
+ },
+ "c_edema": {
+  "pmc": "PMC4392321",
+  "j": "Endocrinol Diabetes ",
+  "lic": "byncnd",
+  "cap": "Chest X-ray showing pulmonary edema.",
+  "size": [
+   512,
+   441
+  ]
+ },
+ "c_free": {
+  "pmc": "PMC3813507",
+  "j": "J Surg Case Rep",
+  "lic": "bync",
+  "cap": "Pneumoperitoneum visible under both hemi-diaphragms.",
+  "size": [
+   512,
+   445
+  ]
+ },
+ "n_edh": {
+  "pmc": "PMC12240494",
+  "j": "Saudi J Anaesth",
+  "lic": "?",
+  "cap": "Preoperative cranial CT: Right temporoparietal-occipital epidural hematoma, with midline shift and brain herniation",
+  "size": [
+   512,
+   459
+  ]
+ },
+ "n_sdh": {
+  "pmc": "PMC7677660",
+  "j": "Int J Surg Case Rep",
+  "lic": "byncnd",
+  "cap": "Pre-operative CT scan showing large right frontotemporal acute subdural hematoma.",
+  "size": [
+   464,
+   512
+  ]
+ },
+ "n_sah": {
+  "pmc": "PMC3775181",
+  "j": "Asian J Neurosurg",
+  "lic": "byncsa",
+  "cap": "Subarachnoid hemorrhage (CT aspect)",
+  "size": [
+   428,
+   512
+  ]
+ },
+ "n_ich": {
+  "pmc": "PMC7869307",
+  "j": "Asian J Neurosurg",
+  "lic": "byncsa",
+  "cap": "Head computed tomography scan at the onset of subarachnoid hemorrhage demonstrates diffuse subarachnoid hemorrhage with intracranial hematoma",
+  "size": [
+   454,
+   512
+  ]
+ },
+ "n_mca": {
+  "pmc": "PMC3841495",
+  "j": "Indian J Crit Care M",
+  "lic": "byncsa",
+  "cap": "Plain computed tomography of the brain showing an area of hypodensity with poor gray-white differentiation in the left parieto-occipital regions, suggesting a large left middle cerebral artery territory infarct",
+  "size": [
+   464,
+   512
+  ]
+ },
+ "n_ms": {
+  "pmc": "PMC3379920",
+  "j": "J Ophthalmic Vis Res",
+  "lic": "by",
+  "cap": "Axial magnetic resonance imaging fluid-attenuated inversion recovery (FLAIR) sequence demonstrates periventricular lesions typical of demyelination from multiple sclerosis.",
+  "size": [
+   512,
+   512
+  ]
+ },
+ "n_gbm": {
+  "pmc": "PMC4642639",
+  "j": "J Transl Med",
+  "lic": "by",
+  "cap": "Head-enhanced MRI images for patients G1 and G2. a The head-enhanced MRI image of patient G1, who exhibited a glioblastoma in the right frontal lobe. b The head-enhanced MRI image of patient G2, who exhibited a glioblastoma in the left fron",
+  "size": [
+   512,
+   231
+  ]
+ },
+ "a_sbo": {
+  "pmc": "PMC11605386",
+  "j": "Int J Surg Case Rep",
+  "lic": "?",
+  "cap": "Erect plain abdominal film showing signs of small bowel obstruction.",
+  "size": [
+   421,
+   512
+  ]
+ },
+ "a_svol": {
+  "pmc": "PMC5674852",
+  "j": "J Med Case Rep",
+  "lic": "by",
+  "cap": "Plain radiograph of the abdomen of a 13-year-old girl showing hugely dilated loop of bowel, arising from her pelvis. It has the appearance of a coffee bean. Frimann Dahl\u2019s sign is positive with three dense lines converging toward site of ob",
+  "size": [
+   392,
+   512
+  ]
+ },
+ "a_app": {
+  "pmc": "PMC7145168",
+  "j": "ACG Case Rep J",
+  "lic": "byncnd",
+  "cap": "Computed tomography showing hyperemic and dilated appendix (red arrow) with lack of intraluminal contrast consistent with acute appendicitis.",
+  "size": [
+   511,
+   512
+  ]
+ },
+ "a_stone": {
+  "pmc": "PMC3813490",
+  "j": "J Surg Case Rep",
+  "lic": "bync",
+  "cap": "Non-contrast CT demonstrating the large right ureteric calculus.",
+  "size": [
+   512,
+   356
+  ]
+ },
+ "a_gs": {
+  "pmc": "PMC8922510",
+  "j": "Am J Trop Med Hyg",
+  "lic": "by",
+  "cap": "A single, large gallstone identified using the Butterfly iQ ultrasound probe in the course of screening performed by nonexpert POCUS operators. This POCUS image demonstrates the classical ultrasound characteristics of gallstones including a",
+  "size": [
+   512,
+   424
+  ]
+ },
+ "a_aaa": {
+  "pmc": "PMC12817283",
+  "j": "Clin Case Rep",
+  "lic": "by",
+  "cap": "Axial contrast\u2010enhanced CT angiography (CTA) showing infrarenal abdominal aortic aneurysm with mural thrombus.",
+  "size": [
+   512,
+   459
+  ]
+ },
+ "m_colles": {
+  "pmc": "PMC9843253",
+  "j": "Trauma Case Rep",
+  "lic": "?",
+  "cap": "Posteroanterior (PA) and lateral radiographs of the right wrist showing dorsally displaced distal radius fracture with shortening, comminution at the dorsal cortex, and 50 degrees of dorsal angulation.",
+  "size": [
+   512,
+   351
+  ]
+ },
+ "m_nof": {
+  "pmc": "PMC11786431",
+  "j": "BMC Musculoskelet Di",
+  "lic": "byncnd",
+  "cap": "Pelvic DR shows the left subcapital femoral neck fracture",
+  "size": [
+   512,
+   378
+  ]
+ },
+ "m_shoulder": {
+  "pmc": "PMC10468248",
+  "j": "Rev Bras Ortop (Sao ",
+  "lic": "?",
+  "cap": "Anterior shoulder dislocation (radiography of the ER episode used in the evaluation by the authors).",
+  "size": [
+   466,
+   512
+  ]
+ },
+ "m_scaphoid": {
+  "pmc": "PMC10929393",
+  "j": "AOJ",
+  "lic": "?",
+  "cap": "Right side. Front supinated wrist radiograph. Undisplaced scaphoid fracture, 3-part capitate fracture.",
+  "size": [
+   471,
+   512
+  ]
+ },
+ "m_oa": {
+  "pmc": "PMC3874223",
+  "j": "Sports Health",
+  "lic": "?",
+  "cap": "Rosenberg view radiograph of knees. Note the right knee with severe osteoarthritis characterized by osteophytes, subchondral sclerosis and cysts, joint space narrowing, and effusion.",
+  "size": [
+   512,
+   386
+  ]
+ }
+}
