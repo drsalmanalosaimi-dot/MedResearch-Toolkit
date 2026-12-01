@@ -102,6 +102,31 @@ mark{background:rgba(255,176,74,.22);color:#ffd9a3;padding:0 3px;border-radius:3
 .tip[hidden]{display:none}
 .src{font-size:12px;color:var(--dim);padding:8px 12px;border-top:1px solid var(--line);background:var(--panel)}
 .src a{color:var(--mute)}
+/* IMAIOS-style name labels with leader lines */
+.nl{position:absolute;inset:0;pointer-events:none}
+.nl span{position:absolute;transform:translateY(-50%);font:600 11.5px/1.2 var(--body);color:#dff7f0;background:rgba(6,8,11,.78);border:1px solid rgba(95,224,195,.5);border-radius:5px;padding:2px 6px;white-space:nowrap;max-width:24%;overflow:hidden;text-overflow:ellipsis;pointer-events:auto;cursor:pointer}
+.nl span.L{left:.6%}.nl span.R{right:.6%}
+.nl span:hover,.nl span.on{background:var(--acc);color:#03110d}
+.lead{stroke:rgba(95,224,195,.75);stroke-width:1;vector-effect:non-scaling-stroke;fill:none}
+.lead.terr{stroke:var(--tc)}
+/* series strip (IMAIOS slice bar) */
+.strip{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line);background:var(--panel)}
+.strip .th{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:thin;padding:2px}
+.strip .th button{flex:none;width:58px;height:58px;border:1px solid var(--line2);border-radius:6px;background:#000 center/cover no-repeat;cursor:pointer;padding:0}
+.strip .th button[aria-current=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
+.strip .ct{font:600 13px var(--mono);color:var(--mute);white-space:nowrap}
+.strip .ar{border:1px solid var(--line2);background:var(--panel2);border-radius:7px;width:34px;height:34px;cursor:pointer}
+/* radiovyra-style inspect list */
+.insp{display:grid;gap:4px;margin-top:8px}
+.insp h4{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:8px 0 2px;display:flex;align-items:center;gap:8px}
+.insp h4 .sw{margin-left:auto}
+.insp button.it{display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line);background:var(--panel2);border-radius:7px;padding:5px 9px;font-size:13px;cursor:pointer}
+.insp button.it::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--tc,var(--acc));flex:none}
+.insp button.it:hover,.insp button.it.on{border-color:var(--acc)}
+.insp .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px}
+.sw{position:relative;width:34px;height:18px;border-radius:999px;border:1px solid var(--line2);background:var(--panel2);cursor:pointer;padding:0}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--mute);transition:left .15s}
+.sw[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}.sw[aria-pressed=true]::after{left:18px;background:#03110d}
 /* structure card */
 #card h2{font-size:28px;line-height:1.05;margin-bottom:10px}
 #card dl{display:grid;gap:10px;margin:0}
@@ -282,7 +307,7 @@ function parse(){const h=location.hash.slice(1);const i=h.indexOf('-');return i<
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){e.preventDefault();go(g.dataset.go,g.dataset.id)}});
 window.addEventListener('hashchange',render);
 /* ---------- viewer ---------- */
-const V={el:null,opts:null,zoom:1,b:100,c:100,inv:false,labels:false,terr:false,reveal:false,pinned:null};
+const V={el:null,opts:null,zoom:1,b:100,c:100,inv:false,labels:false,names:false,terr:false,reveal:false,pinned:null};
 function shape(r,cls,extra=''){
   const d=`data-n="${esc(r.n)}" class="rg ${cls}" ${extra}`;
   if(r.p) return `<polygon ${d} points="${r.p.map(p=>p.join(',')).join(' ')}"/>`;
@@ -305,10 +330,20 @@ function viewer(o){
     });
   });
   if(o.abn&&o.reveal) o.regions.forEach(r=>svg+=shape(r,'abn','data-l="abn"'));
+  let lab='';
+  if(V.names&&!lockTarget&&layers.length){
+    const items=[]; layers.forEach(l=>{ if(l.id==='t'&&!V.terr) return; if(l.id!=='t'&&V.terr&&layers.length>1) return; l.regions.forEach(r=>{const [cx,cy]=cent(r); items.push({l:l.id,n:r.n,cx,cy,tc:l.id==='t'?TERRC[r.n.split(' ')[0]]:''})})});
+    ['L','R'].forEach(side=>{
+      const g=items.filter(i=>side==='L'?i.cx<50:i.cx>=50).sort((a,b)=>a.cy-b.cy);
+      g.forEach((it,k)=>{const y=g.length===1?it.cy:4+k*(92/(g.length-1||1)); const x=side==='L'?13:87;
+        svg+=`<polyline class="lead ${it.tc?'terr':''}" ${it.tc?`style="--tc:${it.tc}"`:''} points="${x},${y} ${side==='L'?x+3:x-3},${y} ${it.cx},${it.cy}"/>`;
+        lab+=`<span class="${side}" style="top:${y}%" data-l="${it.l}" data-n="${esc(it.n)}">${esc(it.n)}</span>`;});
+    });
+  }
   const W=o.size[0],H=o.size[1];
   const f=`filter:brightness(${V.b}%) contrast(${V.c}%) ${V.inv?'invert(1)':''}`;
   return `<div class="vwrap"><div class="vbar">
-      ${layers.length&&!lockTarget?`<button class="tool" data-t="labels" aria-pressed="${V.labels}">Outlines <kbd>L</kbd></button>`:''}
+      ${layers.length&&!lockTarget?`<button class="tool" data-t="names" aria-pressed="${V.names}">Labels <kbd>N</kbd></button><button class="tool" data-t="labels" aria-pressed="${V.labels}">Outlines <kbd>L</kbd></button>`:''}
       ${hasT&&!lockTarget?`<button class="tool" data-t="terr" aria-pressed="${V.terr}">Vascular territories <kbd>T</kbd></button>`:''}
       ${o.abn?`<button class="tool hot" data-t="reveal" aria-pressed="${!!o.reveal}">Highlight abnormality <kbd>H</kbd></button>`:''}
       <span class="sp"></span>
@@ -323,8 +358,10 @@ function viewer(o){
       <svg viewBox="0 0 100 100" preserveAspectRatio="none">${svg}</svg>
       <div class="dicom tl">${esc(o.mod||'')}<br>${esc(o.title||'')}</div>
       <div class="dicom tr">W ${V.c} · L ${V.b}${V.inv?' · INV':''}</div>
+      ${lab?`<div class="nl">${lab}</div>`:''}
       <div class="dicom bl">${o.abn?(o.reveal?'ABNORMALITY SHOWN':'FIND THE ABNORMALITY'):(lockTarget?'IDENTIFY THE HIGHLIGHT':'HOVER TO LEARN')}</div>
     </div></div>
+    ${o.strip?stripHTML(o.strip):''}
     ${o.src?`<div class="src">Image: <a href="${o.src.u}" target="_blank" rel="noopener">${esc(o.src.t)}</a> — real patient image, used for teaching with attribution.</div>`:''}
   </div>`;
 }
@@ -333,7 +370,20 @@ function findRegion(l,n){
   if(l==='abn') return {...o.regions.find(r=>r.n===n),abn:true};
   const L=(o.layers||[]).find(x=>x.id===l); return L&&L.regions.find(r=>r.n===n);
 }
+function cent(r){ if(r.e) return [r.e[0],r.e[1]]; let x=0,y=0; r.p.forEach(p=>{x+=p[0];y+=p[1]}); return [x/r.p.length,y/r.p.length]; }
+function stripHTML(st){ const k=st.items.findIndex(i=>i.id===st.cur);
+  return `<div class="strip"><button class="ar" data-go="${st.v}" data-id="${st.items[(k-1+st.items.length)%st.items.length].id}" aria-label="Previous">←</button>
+  <div class="th">${st.items.map(i=>`<button data-go="${st.v}" data-id="${i.id}" aria-current="${i.id===st.cur}" title="${esc(i.t)}" style="background-image:url(img/${i.img}.jpg)"></button>`).join('')}</div>
+  <span class="ct">${k+1} / ${st.items.length}</span><button class="ar" data-go="${st.v}" data-id="${st.items[(k+1)%st.items.length].id}" aria-label="Next">→</button></div>`; }
+function pickRegion(l,n){ const host=$('#vhost'); if(!host) return; host.querySelectorAll('.rg.on,.nl span.on').forEach(x=>x.classList.remove('on'));
+  host.querySelectorAll('.rg,.nl span').forEach(x=>{ if(x.dataset.l===l&&x.dataset.n===n) x.classList.add('on'); }); V.pinned=l+n; const r=findRegion(l,n); if(r) showCard(r);
+  document.querySelectorAll('.insp .it').forEach(b=>b.classList.toggle('on',b.dataset.l===l&&b.dataset.n===n)); }
+function inspectHTML(a){ return `<div class="insp"><p class="eyebrow" style="margin:0">Inspect · visible anatomy</p>${a.layers.map(l=>`<h4>${esc(l.name)}${l.id==='t'?`<button class="sw" data-t="terr" aria-pressed="${V.terr}" aria-label="Show vascular territories"></button>`:''}</h4><div class="cols">${l.regions.map(r=>`<button class="it" data-l="${l.id}" data-n="${esc(r.n)}" ${l.id==='t'?`style="--tc:${TERRC[r.n.split(' ')[0]]}"`:''}>${esc(r.n)}</button>`).join('')}</div>`).join('')}</div>`; }
+function bindInspect(host){ host.querySelectorAll('.it').forEach(b=>b.onclick=()=>{ if(b.dataset.l==='t'&&!V.terr){V.terr=true;drawViewer();syncSw();} pickRegion(b.dataset.l,b.dataset.n); });
+  host.querySelectorAll('.sw[data-t]').forEach(b=>b.onclick=()=>{tool(b.dataset.t);}); }
+function syncSw(){ document.querySelectorAll('.insp .sw[data-t=terr]').forEach(b=>b.setAttribute('aria-pressed',V.terr)); }
 function bindViewer(root){
+  root.querySelectorAll('.nl span').forEach(sp=>{ sp.addEventListener('click',()=>pickRegion(sp.dataset.l,sp.dataset.n)); sp.addEventListener('mouseenter',()=>{ if(!V.pinned){const r=findRegion(sp.dataset.l,sp.dataset.n); if(r) showCard(r);} }); });
   const tip=$('#tip');
   root.querySelectorAll('.rg').forEach(el=>{
     const l=el.dataset.l,n=el.dataset.n;
@@ -360,12 +410,13 @@ function bindViewer(root){
 }
 function tool(t){
   if(t==='labels'){V.labels=!V.labels}
+  else if(t==='names'){V.names=!V.names}
   else if(t==='terr'){V.terr=!V.terr}
   else if(t==='reveal'){ if(!V.opts?.abn) return; V.opts.reveal=!V.opts.reveal; }
   else if(t==='inv'){V.inv=!V.inv}
   else if(t==='zoom'){V.zoom=V.zoom===1?1.6:1}
   else if(t==='reset'){V.zoom=1;V.b=100;V.c=100;V.inv=false}
-  drawViewer();
+  drawViewer(); syncSw();
 }
 function drawViewer(){ if(!V.opts) return; const host=$('#vhost'); if(!host) return; host.innerHTML=viewer(V.opts); bindViewer(host); }
 function showCard(r){
@@ -412,7 +463,7 @@ function drawQuiz(){
       ${answered?`<button class="btn pri" id="next">Next →</button>`:`<button class="btn ghost" id="idk">I don't know <kbd>0</kbd></button><button class="btn pri" id="sub" ${CUR.sel===null?'disabled':''}>Submit <kbd>↵</kbd></button>`}
     </div>
     <div class="dots">${CUR.qids.map((id,k)=>{const x=ansOf(id);return `<button class="dot ${k===CUR.i?'cur':''} ${x?(x[0]?'ok':'bad'):''}" data-j="${k}" aria-label="Question ${k+1}">${k+1}</button>`}).join('')}</div>
-    <p class="keys"><kbd>1</kbd>–<kbd>5</kbd> pick · <kbd>↵</kbd> submit / next · <kbd>0</kbd> I don't know · <kbd>B</kbd> save · <kbd>⌫</kbd> clear · <kbd>←</kbd><kbd>→</kbd> move${V.opts?.abn?' · <kbd>H</kbd> highlight':''}${V.opts?.layers?' · <kbd>L</kbd> outlines':''}</p>
+    <p class="keys"><kbd>1</kbd>–<kbd>5</kbd> pick · <kbd>↵</kbd> submit / next · <kbd>0</kbd> I don't know · <kbd>B</kbd> save · <kbd>⌫</kbd> clear · <kbd>←</kbd><kbd>→</kbd> move${V.opts?.abn?' · <kbd>H</kbd> highlight':''}${V.opts?.layers?' · <kbd>N</kbd> labels · <kbd>L</kbd> outlines':''}</p>
   </div>`;
   host.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{CUR.sel=+b.dataset.k;drawQuiz()});
   host.querySelectorAll('.dot').forEach(b=>b.onclick=()=>{CUR.i=+b.dataset.j;CUR.sel=null;afterMove()});
@@ -457,7 +508,7 @@ function infoFor(q){
 document.addEventListener('keydown',e=>{
   if(e.target.closest('input,textarea')||e.metaKey||e.ctrlKey||e.altKey) return;
   const k=e.key.toLowerCase();
-  if(k==='l'&&V.opts){tool('labels');return} if(k==='t'&&V.opts?.layers){tool('terr');return} if(k==='h'&&V.opts?.abn){tool('reveal');return}
+  if(k==='l'&&V.opts){tool('labels');return} if(k==='n'&&V.opts?.layers){tool('names');return} if(k==='t'&&V.opts?.layers){tool('terr');return} if(k==='h'&&V.opts?.abn){tool('reveal');return}
   if(!CUR.qids.length||CUR.i>=CUR.qids.length) return;
   const q=curQ(), answered=!!ansOf(q.qid);
   if(/^[1-5]$/.test(k)&&!answered&&+k<=q.o.length){CUR.sel=+k-1;drawQuiz();e.preventDefault()}
@@ -542,7 +593,8 @@ function pageAtlas(id){
   $('#view').innerHTML=`<div id="vhost"></div>`;
   $('#info').innerHTML=`<div class="panel"><p class="eyebrow">Anatomy atlas · ${esc(a.mod)}</p><h2 style="font-size:30px">${esc(a.title)}</h2><p class="note">Hover anywhere on the image: each structure tells you what it does, its blood supply, and how disease there presents. Click to pin. ${a.layers.length>1?'Press <kbd>T</kbd> for vascular territories.':''} Answer the drill to unlock free hovering on that structure.</p><p class="note">Radiological convention: the patient's <b>right</b> is on your <b>left</b>.</p></div><div class="panel" id="card" style="margin-top:12px"><p class="empty"><b>Hover a structure</b> to start.</p></div>`;
   // Explore first: every structure hoverable. The drill locks the image to one highlighted target.
-  V.opts={img:a.img,size:a.size,layers:a.layers,src:a.src,mod:a.mod,title:a.title}; drawViewer();
+  V.names=true; V.opts={img:a.img,size:a.size,layers:a.layers,src:a.src,mod:a.mod,title:a.title,strip:{v:'atlas',cur:a.id,items:C.anat.map(x=>({id:x.id,img:x.img,t:x.title}))}}; drawViewer();
+  $('#info').insertAdjacentHTML('beforeend',`<div class="panel" style="margin-top:12px">${inspectHTML(a)}</div>`); bindInspect($('#info'));
   CUR={qids:[],i:0,sel:null,title:a.title,mode:'explore'};
   const s=setStats(a.id);
   $('#quiz').innerHTML=`<div class="panel"><p class="eyebrow">Identify drill</p><h2 style="font-size:26px">Quiz me on this image</h2><p class="note">${s.t} structures. One is highlighted in amber; pick its name from 5 options. Each answer explains function, blood supply and what disease there looks like. ${s.n?`You have answered ${s.n}, ${s.c} correctly.`:''}</p><div class="qnav"><button class="btn pri" id="drill">${s.n&&s.n<s.t?'Continue drill':'Start drill'} →</button>${nx?`<button class="btn" data-go="atlas" data-id="${nx.id}">Next image: ${esc(nx.title)}</button>`:''}</div></div>`;
@@ -552,7 +604,7 @@ function pageCase(id){
   shell(false); const c=C.cases.find(x=>x.id===id)||C.cases[0]; const k=C.cases.indexOf(c), nx=C.cases[k+1];
   $('#nav').innerHTML=navList();
   const any=SETS[c.id].qids.some(q=>P.ans[q]);
-  V.opts={img:c.img,size:c.size,regions:c.regions,abn:true,reveal:any,src:c.src,mod:c.mod,title:any?c.title:'Unknown case'};
+  V.opts={img:c.img,size:c.size,regions:c.regions,abn:true,reveal:any,src:c.src,mod:c.mod,title:any?c.title:'Unknown case',strip:{v:'case',cur:c.id,items:C.cases.filter(x=>x.div===c.div).map(x=>({id:x.id,img:x.img,t:setStats(x.id).n?x.title:'Case'}))}};
   $('#view').innerHTML=`<div id="vhost"></div>`; drawViewer();
   caseInfo(c,any);
   startDeck(SETS[c.id].qids,c.title,'case',{next:nx?['case',nx.id,'next case']:['missed','','review Missed']});
