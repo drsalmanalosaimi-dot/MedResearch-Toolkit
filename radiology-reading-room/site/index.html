@@ -549,6 +549,7 @@ function pageHome(){
     <div class="ft"><div class="meter"><i style="width:${tt?100*n/tt:0}%"></i></div><span class="mono note">${n}/${tt}</span><button class="btn pri" data-go="${go}">${n?'Continue':'Start'} →</button></div></article>`};
   $('#view').innerHTML=`<section class="hero"><p class="eyebrow">Your radiology learning path</p><h1>Read real images.<br>Learn by answering.</h1>
     <p>Start with how each modality makes an image, learn normal anatomy by hovering over real scans, see what each radiology division does, then work through ${C.cases.length} real cases of the most common conditions. Every step is a multiple-choice question; wrong answers go to <b>Missed</b> for review.</p>
+    <p class="note">Questions are written for this course, not copied from past exams. Outlines are hand-placed teaching overlays: close, but not pixel-exact.</p>
     <div class="stats"><span><b>${C.cases.length}</b>real cases</span><span><b>${C.anat.reduce((a,x)=>a+x.layers.reduce((b,l)=>b+l.regions.length,0),0)}</b>hoverable structures</span><span><b>${all.length}</b>MCQs</span><span><b>${done}</b>answered</span></div></section>
     <div class="path">
      ${card('learn','ct_abd_ax','STAGE 1','Foundations',['X-ray densities & the silhouette sign','CT Hounsfield units and windows','MRI T1 / T2 / FLAIR / DWI','Ultrasound language','Systematic CXR & CT head reading'],'learn')}
